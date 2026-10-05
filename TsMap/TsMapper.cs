@@ -52,6 +52,8 @@ namespace TsMap
         private readonly Dictionary<ulong, TsModelDescription> _modelDescriptions = new Dictionary<ulong, TsModelDescription>();
         private readonly Dictionary<ulong, string> _modelPmgPaths = new Dictionary<ulong, string>();
         public readonly List<TsCargoDef> CargoDefs = new List<TsCargoDef>();
+        public readonly List<TsCarCargoDef> CarCargoDefs = new List<TsCarCargoDef>();
+        public readonly List<TsCarJobDef> CarJobDefs = new List<TsCarJobDef>();
         public readonly List<TsCompanyDef> CompanyDefs = new List<TsCompanyDef>();
         public readonly List<TsServiceDef> Services = new List<TsServiceDef>();
 
@@ -598,6 +600,7 @@ namespace TsMap
             }
 
             this.ParseCargoFiles();
+            this.ParseCarCargoFiles();
             this.ParseCompanyFiles();
 
             Logger.Instance.Info($"Loaded {OverlayManager.GetOverlayImagesCount()} overlay images, with {OverlayManager.GetOverlays().Count} overlays on the map");
@@ -614,6 +617,8 @@ namespace TsMap
             ExportOverlays(exportPath);
             ExportBusStops(exportPath);
             ExportCargoDefs(exportPath);
+            ExportCarCargoDefs(exportPath);
+            ExportCarJobDefs(exportPath);
             ExportServices(exportPath);
             ExportCompanyDefs(exportPath);
             //ExportRoads(exportPath); // Add roads export for 3D viewer
@@ -969,11 +974,112 @@ namespace TsMap
             Logger.Instance.Info($"Loaded {cargoDefFiles.Count} cargo defs in {(DateTime.Now.Ticks - startTime) / TimeSpan.TicksPerMillisecond}ms");
         }
 
+        private void ParseCarCargoFiles()
+        {
+            var startTime = DateTime.Now.Ticks;
+            var carCargoFile = UberFileSystem.Instance.GetFile("def/car_cargo.sii");
+            var carJobFile = UberFileSystem.Instance.GetFile("def/car_job_data.sii");
+
+            if (carCargoFile == null && carJobFile == null)
+            {
+                Logger.Instance.Debug("Car cargo definitions are not available");
+                return;
+            }
+
+            if (carCargoFile != null)
+            {
+                CarCargoDefs.AddRange(MapSiiUnitToClass.ParseMany<TsCarCargoDef>(
+                    carCargoFile.Entry.Read(), "car_cargo_data"));
+
+                foreach (var cargo in CarCargoDefs.Where(x => !string.IsNullOrWhiteSpace(x.LocalizationToken)))
+                {
+                    cargo.LocalizationToken = NormalizeLocalizationToken(cargo.LocalizationToken);
+                    cargo.Name = ResolveLocalizedName(cargo.LocalizationToken, cargo.LocalizedNames);
+                }
+            }
+            else
+            {
+                Logger.Instance.Warning("Could not read 'def/car_cargo.sii'");
+            }
+
+            if (carJobFile != null)
+            {
+                CarJobDefs.AddRange(MapSiiUnitToClass.ParseMany<TsCarJobDef>(
+                    carJobFile.Entry.Read(), "car_job_data"));
+
+                foreach (var job in CarJobDefs.Where(x => !string.IsNullOrWhiteSpace(x.LocalizationToken)))
+                {
+                    job.LocalizationToken = NormalizeLocalizationToken(job.LocalizationToken);
+                    job.Name = ResolveLocalizedName(job.LocalizationToken, job.LocalizedNames);
+                }
+            }
+            else
+            {
+                Logger.Instance.Warning("Could not read 'def/car_job_data.sii'");
+            }
+
+            var jobsByCargoId = CarJobDefs
+                .SelectMany(job => job.CargoIds.Select(cargoId => new { cargoId, job }))
+                .GroupBy(x => x.cargoId)
+                .ToDictionary(group => group.Key, group => group.Select(x => x.job).ToList());
+
+            foreach (var cargo in CarCargoDefs)
+            {
+                List<TsCarJobDef> jobs;
+                if (jobsByCargoId.TryGetValue(cargo.InGameId, out jobs))
+                    cargo.Jobs.AddRange(jobs);
+            }
+
+            Logger.Instance.Info(
+                $"Loaded {CarCargoDefs.Count} car cargo defs and {CarJobDefs.Count} car job defs in " +
+                $"{(DateTime.Now.Ticks - startTime) / TimeSpan.TicksPerMillisecond}ms");
+        }
+
+        private static string NormalizeLocalizationToken(string token)
+        {
+            return token.Replace("{", string.Empty)
+                .Replace("@", string.Empty)
+                .Replace("\"", string.Empty);
+        }
+
+        private string ResolveLocalizedName(string localizationToken, Dictionary<string, string> localizedNames)
+        {
+            foreach (var locale in Localization.GetLocales())
+            {
+                var localeValue = Localization.GetLocaleValue(localizationToken, locale);
+                if (localeValue != null)
+                    localizedNames[locale] = localeValue;
+            }
+
+            string englishName;
+            return localizedNames.TryGetValue("en_us", out englishName)
+                ? englishName
+                : localizationToken;
+        }
+
         public void ExportCargoDefs(string path)
         {
             if (!Directory.Exists(path)) return;
 
             File.WriteAllText(Path.Combine(path, "CargoDefs.json"), JsonConvert.SerializeObject(this.CargoDefs, Formatting.Indented));
+        }
+
+        public void ExportCarCargoDefs(string path)
+        {
+            if (!Directory.Exists(path)) return;
+
+            File.WriteAllText(
+                Path.Combine(path, "CarCargoDefs.json"),
+                JsonConvert.SerializeObject(CarCargoDefs, Formatting.Indented));
+        }
+
+        public void ExportCarJobDefs(string path)
+        {
+            if (!Directory.Exists(path)) return;
+
+            File.WriteAllText(
+                Path.Combine(path, "CarJobDefs.json"),
+                JsonConvert.SerializeObject(CarJobDefs, Formatting.Indented));
         }
 
         public void ExportCompanyDefs(string path)

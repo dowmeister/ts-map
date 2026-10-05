@@ -125,6 +125,8 @@
     <Compile Include="TsItem\Shared\QuadInfo.cs" />
     <Compile Include="TsItem\TsBezierPatchItem.cs" />
     <Compile Include="TsItem\TsBuildingItem.cs" />
+    <Compile Include="TsItem\TsCarCargoDef.cs" />
+    <Compile Include="TsItem\TsCarJobDef.cs" />
     <Compile Include="TsItem\TsCompanyDef.cs" />
     <Compile Include="TsItem\TsCurveItem.cs" />
     <Compile Include="TsItem\TsCompoundItem.cs" />

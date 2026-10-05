@@ -182,6 +182,7 @@ The CLI reads the game archives and outputs GeoJSON vector data, a routing graph
 
 - `VectorTileMapInfo.json` — projection bounds and metadata
 - `Cities.json`, `Countries.json`, `BusStops.json`, `CargoDefs.json`
+- `CarCargoDefs.json`, including each car cargo's related jobs, and `CarJobDefs.json`
 - `overlay_images/` — icon PNGs extracted from game archives
 
 ## Step 3: Generate Vector Tiles with Docker (WSL)
@@ -627,4 +628,3 @@ The CLI targets `net472`. Install the [.NET Framework 4.7.2 Developer Pack](http
 2. Review the main [README.md](README.md)
 3. Check Docker logs: `docker compose logs`
 4. Open an issue on GitHub
-

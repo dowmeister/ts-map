@@ -36,6 +36,40 @@ namespace TsMap.Utils
             return obj;
         }
 
+        public static List<T> ParseMany<T>(byte[] data, string unitType)
+        {
+            var objects = new List<T>();
+            var lines = Encoding.UTF8.GetString(data).Split('\n');
+            T current = default(T);
+            var hasCurrent = false;
+
+            foreach (var line in lines)
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                if (line.TrimStart().StartsWith("#")) continue;
+
+                var content = ReadSiiKeyPair(line);
+                if (content.Key == null) continue;
+
+                if (content.Key.Equals(unitType, StringComparison.InvariantCultureIgnoreCase))
+                {
+                    if (hasCurrent)
+                        objects.Add(current);
+
+                    current = Activator.CreateInstance<T>();
+                    hasCurrent = true;
+                }
+
+                if (hasCurrent)
+                    SetFieldValue(current, content.Key, content.Value);
+            }
+
+            if (hasCurrent)
+                objects.Add(current);
+
+            return objects;
+        }
+
         private static void SetFieldValue<T>(T instance, string fieldName, string value)
         {
             var props = typeof(T).GetProperties().ToList();
@@ -87,14 +121,13 @@ namespace TsMap.Utils
 
         private static KeyValuePair<string, string> ReadSiiKeyPair(string line)
         {
-            string[] segments = line.Split(':');
-            if (segments.Length == 2)
-            {
-                KeyValuePair<string, string> ret = new KeyValuePair<string, string>(segments[0].Trim(), segments[1].Trim().Replace("\"", string.Empty));
-                return ret;
-            }
-            else
+            var separatorIndex = line.IndexOf(':');
+            if (separatorIndex < 0)
                 return new KeyValuePair<string, string>();
+
+            var key = line.Substring(0, separatorIndex).Trim();
+            var value = line.Substring(separatorIndex + 1).Trim().Replace("\"", string.Empty);
+            return new KeyValuePair<string, string>(key, value);
         }
 
         public static object ConvertType(Type type, string input)
