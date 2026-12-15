@@ -88,6 +88,30 @@ The CLI tool targets `.NET Framework 4.7.2` (`net472`). Use the `dotnet` CLI or 
 
 This builds `TsMap` (the core library) first, then `TsMap.Cli`.
 
+### Run the full data pipeline on Windows
+
+From Command Prompt, run:
+
+```bat
+full-pipeline.bat
+```
+
+This builds the CLI, exports ETS2, ProMods, and ATS data, generates their PMTiles
+and sprite sheets, and does **not** upload anything to Cloudflare R2. The script
+expects Steam's default game installation paths and ProMods mods in
+`%USERPROFILE%\Documents\Euro Truck Simulator 2\mod`. Override those paths before
+running if needed:
+
+```bat
+set "ETS2_PATH=D:\SteamLibrary\steamapps\common\Euro Truck Simulator 2"
+set "ATS_PATH=D:\SteamLibrary\steamapps\common\American Truck Simulator"
+set "PROMODS_MODS_DIR=D:\Games\Euro Truck Simulator 2\mod"
+full-pipeline.bat
+```
+
+It requires .NET, Docker Desktop with WSL2 integration, WSL with Docker available,
+Node.js, and the `sharp` package (`npm install sharp`).
+
 ### Manual build
 
 ```powershell
