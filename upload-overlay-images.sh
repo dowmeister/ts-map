@@ -84,7 +84,7 @@ sync_overlay_images() {
     echo ""
     echo "==> Syncing $game overlay images..."
     echo "Source: $overlay_dir"
-    echo "Destination: $REMOTE_NAME:$BUCKET_NAME/map_data/$game/overlay_images"
+    echo "Destination: $REMOTE_NAME:$BUCKET_NAME/map_data_v2/$game/overlay_images"
     
     rclone sync \
         --config "$CONFIG_FILE" \
@@ -93,7 +93,7 @@ sync_overlay_images() {
         --checkers 8 \
         --s3-upload-concurrency 2 \
         "$overlay_dir" \
-        "$REMOTE_NAME:$BUCKET_NAME/map_data/$game/overlay_images"
+        "$REMOTE_NAME:$BUCKET_NAME/map_data_v2/$game/overlay_images"
     
     if [ $? -eq 0 ]; then
         echo "✓ $game overlay images synced successfully"
@@ -116,7 +116,7 @@ sync_json_files() {
     echo ""
     echo "==> Syncing $game JSON files..."
     echo "Source: $game_dir"
-    echo "Destination: $REMOTE_NAME:$BUCKET_NAME/map_data/$game/"
+    echo "Destination: $REMOTE_NAME:$BUCKET_NAME/map_data_v2/$game/"
     
     rclone sync \
         --config "$CONFIG_FILE" \
@@ -129,7 +129,7 @@ sync_json_files() {
         --filter "+ *.json" \
         --filter "- *" \
         "$game_dir/" \
-        "$REMOTE_NAME:$BUCKET_NAME/map_data/$game/"
+        "$REMOTE_NAME:$BUCKET_NAME/map_data_v2/$game/"
     
     if [ $? -eq 0 ]; then
         echo "✓ $game JSON files synced successfully"
@@ -156,7 +156,7 @@ sync_pmtiles() {
     echo ""
     echo "==> Syncing $game pmtiles..."
     echo "Source: $SCRIPT_DIR/map_data/pmtiles/$game*.pmtiles"
-    echo "Destination: $REMOTE_NAME:$BUCKET_NAME/map_data/pmtiles/"
+    echo "Destination: $REMOTE_NAME:$BUCKET_NAME/map_data_v2/pmtiles/"
 
     rclone sync \
         --config "$CONFIG_FILE" \
@@ -168,7 +168,7 @@ sync_pmtiles() {
         --header-upload "x-amz-meta-uploaded: $(date +%s)" \
         --include "${game}*.pmtiles" \
         "$SCRIPT_DIR/map_data/pmtiles/" \
-        "$REMOTE_NAME:$BUCKET_NAME/map_data/pmtiles/"
+        "$REMOTE_NAME:$BUCKET_NAME/map_data_v2/pmtiles/"
 
     if [ $? -eq 0 ]; then
         echo "✓ $game pmtiles synced successfully"
@@ -192,7 +192,7 @@ sync_sprites() {
     echo ""
     echo "==> Syncing $game sprite files..."
     echo "Source: $sprites_dir"
-    echo "Destination: $REMOTE_NAME:$BUCKET_NAME/map_data/$game/sprites"
+    echo "Destination: $REMOTE_NAME:$BUCKET_NAME/map_data_v2/$game/sprites"
     
     rclone sync \
         --config "$CONFIG_FILE" \
@@ -203,7 +203,7 @@ sync_sprites() {
         --header-upload "Cache-Control: public, max-age=31536000, immutable" \
         --header-upload "x-amz-meta-uploaded: $(date +%s)" \
         "$sprites_dir" \
-        "$REMOTE_NAME:$BUCKET_NAME/map_data/$game/sprites"
+        "$REMOTE_NAME:$BUCKET_NAME/map_data_v2/$game/sprites"
     
     if [ $? -eq 0 ]; then
         echo "✓ $game sprite files synced successfully"

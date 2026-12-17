@@ -238,7 +238,8 @@ namespace TsMap.Cli
                             projectionBounds.MinX,
                             projectionBounds.MaxX,
                             projectionBounds.MinZ,
-                            projectionBounds.MaxZ);
+                            projectionBounds.MaxZ,
+                            mapper.IsEts2);
                         Console.ForegroundColor = ConsoleColor.Green;
                         Console.WriteLine("✓");
                         Console.ResetColor();
@@ -263,13 +264,11 @@ namespace TsMap.Cli
                         Console.WriteLine("✓");
                         Console.ResetColor();
 
-                        /*
                         Console.Write("  → map_background/ (DDS + map_info.json)... ");
                         new MapBackgroundExporter(mapper).Export(outputDir.FullName);
                         Console.ForegroundColor = ConsoleColor.Green;
                         Console.WriteLine("✓");
                         Console.ResetColor();
-                        */
                     });
 
                     Console.WriteLine();

@@ -23,6 +23,7 @@
     "dev:tiles": "http-server ../../map_data -p 8888 --cors --silent",
     "dev:react": "vite",
     "build": "vite build",
+    "test": "node --test",
     "preview": "vite preview"
   }
 }

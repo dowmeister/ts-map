@@ -108,12 +108,17 @@ namespace TsMap
             return FitBoundsToAspect(mapData.UiCameraMin, mapData.UiCameraMax, aspectRatio);
         }
 
-        public static MapProjectionBounds GetUiMapTextureBounds()
+        /// <summary>
+        /// Game-space extent of the UI map background texture (material/ui/map/map*.dds).
+        /// map_data.sii documents ui_map_size as "map texture in real km", so the extent in
+        /// game units is size_km * 1000 / game scale (ETS2 is 1:19, ATS is 1:20).
+        /// </summary>
+        public static MapProjectionBounds GetUiMapTextureBounds(bool isEts2)
         {
             var mapData = ReadMapDataSii();
-            var scale = mapData.ZoomUplift7 / 1000f;
-            var width = mapData.MapSize.x * scale;
-            var height = mapData.MapSize.z * scale;
+            var gameScale = isEts2 ? 19f : 20f;
+            var width = mapData.MapSize.x * 1000f / gameScale;
+            var height = mapData.MapSize.z * 1000f / gameScale;
 
             return new MapProjectionBounds
             {
@@ -194,21 +199,32 @@ namespace TsMap
             var x = (double)gameX - projection.MapOffset.x;
             var z = (double)gameZ - projection.MapOffset.z;
 
-            if (projection.UseEts2UkScale)
+            if (projection.UseEts2UkScale && IsInUkZone(x, z))
             {
-                const double ukScaleFactor = 0.75;
-                const double calaisX = -31100.0;
-                const double calaisZ = -5500.0;
-                if (x * ukScaleFactor < calaisX && z * ukScaleFactor < calaisZ)
-                {
-                    x = (x + calaisX / 2.0) * ukScaleFactor;
-                    z = (z + calaisZ / 2.0) * ukScaleFactor;
-                }
+                x = (x - UkScaleCenterX) * UkScaleFactor + UkScaleCenterX;
+                z = (z - UkScaleCenterZ) * UkScaleFactor + UkScaleCenterZ;
             }
 
             var lccX = x * projection.MapFactor.x * LengthOfDegree;
             var lccY = z * projection.MapFactor.z * LengthOfDegree;
             return LambertConicInverse(lccX, lccY, projection);
+        }
+
+        // ETS2 authors the UK at a larger scale than the continent; the in-game map shrinks it
+        // around the Channel Tunnel. Factor and centre were fitted against the game's own UI map
+        // texture (mean coastline error ~1.6 px of 4096). Coordinates are offset game units.
+        private const double UkScaleFactor = 0.775;
+        private const double UkScaleCenterX = -49500.0;
+        private const double UkScaleCenterZ = -8250.0;
+
+        /// <summary>
+        /// UK zone in offset game units. The east and south edges run through the North Sea and
+        /// the Channel; the Calais/Dunkirk corner stays continental; the north edge lies in the
+        /// open sea between Orkney and Shetland/Faroe/Iceland so no land polygon is cut.
+        /// </summary>
+        public static bool IsInUkZone(double x, double z)
+        {
+            return x < -44500.0 && z < -9000.0 && z > -77000.0 && !(x > -49500.0 && z > -12500.0);
         }
 
         private static (double lon, double lat) LambertConicInverse(

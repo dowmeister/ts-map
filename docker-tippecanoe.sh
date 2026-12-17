@@ -33,6 +33,11 @@ if [[ "$MODE" == "all" ]]; then
         exit 1
     fi
 
+    if [ ! -f "$GEOJSON_DIR/land.geojson" ]; then
+        echo "ERROR: land.geojson not found in $GEOJSON_DIR (run scripts/vectorize_map_background.py $GAME)"
+        exit 1
+    fi
+
     mkdir -p "map_data/${GAME}/mbtiles"
 
     # ── 1. Main map layers ────────────────────────────────────────────────────
@@ -50,6 +55,8 @@ if [[ "$MODE" == "all" ]]; then
         -z${MAIN_MAXZOOM} -Z3 \
         --drop-densest-as-needed \
         --force \
+        -L land:/data/geojson/land.geojson \
+        -L borders:/data/geojson/borders.geojson \
         -L roads:/data/geojson/roads.geojson \
         -L prefab_roads:/data/geojson/prefab_roads.geojson \
         -L prefab_flat:/data/geojson/prefab_flat.geojson \

@@ -89,14 +89,9 @@ export function gameToMapCoords(gameX, gameZ, tileMapInfo) {
   let x = gameX - p.offsetX
   let z = gameZ - p.offsetZ
 
-  if (p.useEts2UkScale) {
-    const ukScale = 0.75
-    const calaisX = -31100.0
-    const calaisZ = -5500.0
-    if (x * ukScale < calaisX && z * ukScale < calaisZ) {
-      x = (x + calaisX / 2) * ukScale
-      z = (z + calaisZ / 2) * ukScale
-    }
+  if (p.useEts2UkScale && isInUkZone(x, z)) {
+    x = (x - UK_SCALE_CENTER_X) * UK_SCALE_FACTOR + UK_SCALE_CENTER_X
+    z = (z - UK_SCALE_CENTER_Z) * UK_SCALE_FACTOR + UK_SCALE_CENTER_Z
   }
 
   const lccX = x * p.factorX * LENGTH_OF_DEGREE
@@ -135,14 +130,27 @@ export function mapToGameCoords(lon, lat, tileMapInfo) {
   let z = lccY / p.factorZ / LENGTH_OF_DEGREE
 
   if (p.useEts2UkScale) {
-    const ukScale = 0.75
-    const calaisX = -31100.0
-    const calaisZ = -5500.0
-    if (x < calaisX * (1 + ukScale / 2) && z < calaisZ * (1 + ukScale / 2)) {
-      x = x / ukScale - calaisX / 2
-      z = z / ukScale - calaisZ / 2
+    const rawX = (x - UK_SCALE_CENTER_X) / UK_SCALE_FACTOR + UK_SCALE_CENTER_X
+    const rawZ = (z - UK_SCALE_CENTER_Z) / UK_SCALE_FACTOR + UK_SCALE_CENTER_Z
+    if (isInUkZone(rawX, rawZ)) {
+      x = rawX
+      z = rawZ
     }
   }
 
   return [x + p.offsetX, z + p.offsetZ]
+}
+
+// ETS2 authors the UK at a larger scale than the continent; the in-game map shrinks it
+// around the Channel Tunnel. Factor and centre were fitted against the game's own UI map
+// texture (mean coastline error ~1.6 px of 4096). Coordinates are offset game units.
+const UK_SCALE_FACTOR = 0.775
+const UK_SCALE_CENTER_X = -49500.0
+const UK_SCALE_CENTER_Z = -8250.0
+
+// UK zone in offset game units. The east and south edges run through the North Sea and
+// the Channel; the Calais/Dunkirk corner stays continental; the north edge lies in the
+// open sea between Orkney and Shetland/Faroe/Iceland so no land polygon is cut.
+function isInUkZone(x, z) {
+  return x < -44500 && z < -9000 && z > -77000 && !(x > -49500 && z > -12500)
 }

@@ -7,7 +7,9 @@ export function useTileMapInfo(game) {
     async function loadTileMapInfo() {
       try {
         const baseUrl = import.meta.env.VITE_MAP_DATA_URL || 'http://localhost:8888'
-        const response = await fetch(`${baseUrl}/${game}/VectorTileMapInfo.json`)
+        const response = await fetch(`${baseUrl}/${game}/VectorTileMapInfo.json`, {
+          cache: 'no-store',
+        })
         const data = await response.json()
         setTileMapInfo({ ...data, game })
       } catch (error) {

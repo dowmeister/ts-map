@@ -27,7 +27,7 @@ namespace TsMap
             File.WriteAllText(Path.Combine(path, "TileMapInfo.json"), tileMapInfo.ToString(Formatting.Indented));
         }
 
-        public static void SaveVectorTileMapInfo(string path, float minX, float maxX, float minZ, float maxZ)
+        public static void SaveVectorTileMapInfo(string path, float minX, float maxX, float minZ, float maxZ, bool isEts2)
         {
             var projection = MapProjection.ReadClimateProjectionSii();
             // NOTE: minX/maxX/minZ/maxZ here are the "world map" camera-limit bounds
@@ -35,7 +35,7 @@ namespace TsMap
             // ~1.6M units vs. the actual ~150K-unit map) — NOT safe input for the LCC
             // projection. Use the same texture/network bounds MapBackgroundExporter
             // already relies on (proven correct for every game) to compute the bbox.
-            var textureBounds = MapProjection.GetUiMapTextureBounds();
+            var textureBounds = MapProjection.GetUiMapTextureBounds(isEts2);
             var bbox = MapProjection.ComputeWgs84Bbox(textureBounds, projection);
             var vectorTileMapInfo = new JObject
             {

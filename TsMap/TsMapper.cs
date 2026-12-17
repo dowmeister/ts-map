@@ -488,6 +488,7 @@ namespace TsMap
             }
 
             _sectorFiles = new List<string>();
+            var hasGameMap = false;
 
             var matchedFilterNames = MapFilter != null ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
 
@@ -503,6 +504,7 @@ namespace TsMap
 
                 matchedFilterNames?.Add(mapName);
                 IsEts2 = !(mapName == "usa");
+                if (mapName == "europe" || mapName == "usa") hasGameMap = true;
 
                 var mapFileDir = UberFileSystem.Instance.GetDirectory($"map/{mapName}");
                 if (mapFileDir == null)
@@ -513,6 +515,20 @@ namespace TsMap
 
                 _sectorFiles.AddRange(mapFileDir.GetFilesByExtension($"map/{mapName}", ".base"));
                 _sectorFiles.AddRange(mapFileDir.GetFilesByExtension($"map/{mapName}", ".aux"));
+            }
+
+            if (hasGameMap)
+            {
+                var eventMapDir = UberFileSystem.Instance.GetDirectory("map/event2023");
+                if (eventMapDir != null)
+                {
+                    var eventSectors = eventMapDir.GetFilesByExtension("map/event2023", ".base", ".aux");
+                    if (eventSectors.Count > 0)
+                    {
+                        _sectorFiles.AddRange(eventSectors);
+                        Logger.Instance.Info($"Loaded {eventSectors.Count} temporary event map sectors");
+                    }
+                }
             }
 
             if (MapFilter != null)

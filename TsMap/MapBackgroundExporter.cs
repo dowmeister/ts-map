@@ -41,7 +41,7 @@ namespace TsMap
             var mapAspectRatio = mapData.MapSize.x > 0 && mapData.MapSize.z > 0
                 ? mapData.MapSize.x / mapData.MapSize.z
                 : textureAspectRatio;
-            var textureBounds = MapProjection.GetUiMapTextureBounds();
+            var textureBounds = MapProjection.GetUiMapTextureBounds(_mapper.IsEts2);
             var bbox = MapProjection.ComputeWgs84Bbox(textureBounds, projection);
 
             var mapWidth = textureBounds.Width;

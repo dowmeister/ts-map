@@ -186,7 +186,7 @@ function _cityLabelLayers() {
 }
 
 export const OVERLAY_LAYER_GROUPS = [
-  //{ id: "map-background", label: "Map Background", layers: ["game-background"] },
+  { id: "map-background", label: "Map Background", layers: ["land", "land-outside", "coastline", "country-borders"] },
   { id: "overlays-companies", label: "Companies" },
   { id: "overlays-fuel", label: "Fuel Stations" },
   { id: "overlays-garage", label: "Garages" },
@@ -212,38 +212,50 @@ export const OVERLAY_LAYER_GROUPS = [
   { id: "hidden-roads", label: "Hidden Roads" },
 ];
 
-// Games with a pre-generated raster background pmtiles file. This is opt-in
-// via env var since the background export pipeline is experimental and not
-// part of the standard CLI export (see README-VectorTiles.md step 4).
-const BACKGROUND_GAMES = (import.meta.env.VITE_MAP_BACKGROUND_GAMES || "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
-
-function buildBackground(baseUrl, game, versionQuery) {
-  if (!BACKGROUND_GAMES.includes(game)) {
-    return { sources: {}, layers: [] };
-  }
-
-  return {
-    sources: {
-      "game-background": {
-        type: "raster",
-        url: `pmtiles://${baseUrl}/pmtiles/${game}-background.pmtiles${versionQuery}`,
-        tileSize: 256,
-      },
+// Land/sea and country borders vectorized from the in-game map texture
+// (scripts/vectorize_map_background.py), bundled in <game>.pmtiles as the
+// "land" and "borders" source layers. Games whose tiles lack those layers
+// simply render nothing here.
+const BACKGROUND_LAYERS = [
+  {
+    id: "land",
+    type: "fill",
+    source: "map",
+    "source-layer": "land",
+    filter: ["==", ["get", "kind"], "game"],
+    paint: { "fill-color": "#242F3E" },
+  },
+  {
+    id: "land-outside",
+    type: "fill",
+    source: "map",
+    "source-layer": "land",
+    filter: ["==", ["get", "kind"], "outside"],
+    paint: { "fill-color": "#1E2937" },
+  },
+  {
+    id: "coastline",
+    type: "line",
+    source: "map",
+    "source-layer": "land",
+    filter: ["==", ["get", "kind"], "game"],
+    paint: {
+      "line-color": "#3D4A5A",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.6, 10, 1.4],
     },
-    layers: [
-      {
-        id: "game-background",
-        type: "raster",
-        source: "game-background",
-        minzoom: 3,
-        paint: { "raster-opacity": 0.85 },
-      },
-    ],
-  };
-}
+  },
+  {
+    id: "country-borders",
+    type: "line",
+    source: "map",
+    "source-layer": "borders",
+    paint: {
+      "line-color": "#6B7B86",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.8, 10, 1.6],
+      "line-dasharray": [3, 2],
+    },
+  },
+];
 
 export function createMapStyle(game, tileMapInfo = null) {
   const rawBase = import.meta.env.VITE_MAP_DATA_URL || "http://localhost:8888";
@@ -252,7 +264,6 @@ export function createMapStyle(game, tileMapInfo = null) {
     : `${window.location.origin}${rawBase}`;
   const assetVersion = tileMapInfo?.version || import.meta.env.VITE_MAP_ASSET_VERSION;
   const spriteQuery = assetVersion ? `?v=${encodeURIComponent(assetVersion)}` : "";
-  const background = buildBackground(baseUrl, game, spriteQuery);
 
   console.log('Using map style with base URL:', baseUrl);
   return {
@@ -314,9 +325,10 @@ export function createMapStyle(game, tileMapInfo = null) {
         id: "background",
         type: "background",
         paint: {
-          "background-color": "#1A2733",
+          "background-color": "#17263C",
         },
       },
+      ...BACKGROUND_LAYERS,
       {
         id: "footprints",
         type: "fill-extrusion",

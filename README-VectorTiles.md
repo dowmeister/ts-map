@@ -8,8 +8,8 @@ The pipeline consists of five main steps:
 
 1. **Build the C# application** — Compile `TsMap.Cli`
 2. **Export game data** — Run the CLI to produce GeoJSON, routing graph, and support files
-3. **Generate vector tiles** — Run Tippecanoe (via Docker in WSL) to produce PMTiles
-4. **(Optional) Generate background raster tiles** ⚠️ *very experimental* — Convert DDS map textures to a raster PMTiles background
+3. **Vectorize the map background** — Turn the in-game map texture into land/border GeoJSON
+4. **Generate vector tiles** — Run Tippecanoe (via Docker in WSL) to produce PMTiles
 5. **Run the viewer** — Start the React web app and (optionally) the routing service ⚠️ *very experimental*
 
 ## Prerequisites
@@ -22,14 +22,13 @@ The pipeline consists of five main steps:
 | **Docker Desktop** with WSL2 backend | Latest | Runs Tippecanoe for tile generation |
 | **WSL2** (Ubuntu recommended) | — | Required for the `docker-tippecanoe.sh` bash script |
 | **Node.js** | 18+ | React web viewer and sprite generation |
-| **Python** | 3.10+ | Background raster PMTiles generation |
-| **texconv.exe** | Latest | Convert DDS map textures to PNG |
+| **Python** | 3.10+ | Map background vectorization |
 | **Game files** | ETS2 and/or ATS | Source data |
 
 ### Python Packages
 
 ```bash
-pip install Pillow
+pip install numpy scipy scikit-image shapely
 ```
 
 Also requires the **`pmtiles` CLI** (go-pmtiles) in `PATH`:
@@ -42,12 +41,6 @@ download from https://github.com/protomaps/go-pmtiles/releases and place it in y
 npm install sharp
 ```
 
-### texconv.exe (for map background)
-
-Download `texconv.exe` from https://github.com/microsoft/DirectXTex/releases and either:
-- Place it in `PATH`, or
-- Drop it in the `scripts/` folder next to `convert_map_background.bat`
-
 ### Directory Structure
 
 ```
@@ -57,15 +50,14 @@ ts-map/
 ├── routing-service/                # Node.js A* routing engine
 ├── web-viewer/react-app/           # React + MapLibre GL viewer
 ├── scripts/
-│   ├── convert_map_background.bat  # DDS → PNG converter
-│   └── generate_background_pmtiles.py  # PNG → raster PMTiles
+│   └── vectorize_map_background.py # Game map texture → land/borders GeoJSON
 ├── map_data/
 │   ├── ets2/
 │   │   ├── geojson/                # Exported GeoJSON + routing graph
 │   │   ├── mbtiles/                # Intermediate MBTiles
 │   │   ├── overlay_images/         # Extracted icon PNGs
 │   │   ├── sprites/                # Generated sprite sheets
-│   │   └── map_background/         # DDS/PNG map textures
+│   │   └── map_background/         # Game map DDS textures + map_info.json
 │   └── ats/  (same structure)
 │   └── pmtiles/                    # Final PMTiles files (all games)
 ├── docker-compose.yml              # Routing + React app services
@@ -96,21 +88,33 @@ From Command Prompt, run:
 full-pipeline.bat
 ```
 
-This builds the CLI, exports ETS2, ProMods, and ATS data, generates their PMTiles
-and sprite sheets, and does **not** upload anything to Cloudflare R2. The script
-expects Steam's default game installation paths and ProMods mods in
-`%USERPROFILE%\Documents\Euro Truck Simulator 2\mod`. Override those paths before
-running if needed:
+This builds the CLI, exports ETS2, ProMods, and ATS data, vectorizes their map
+backgrounds, generates their PMTiles and sprite sheets, and does **not** upload
+anything to Cloudflare R2. To process a single game instead (same steps, same
+options, but without rebuilding the CLI — run `build.bat` first):
+
+```bat
+game-pipeline.bat ets2
+game-pipeline.bat ats
+game-pipeline.bat promods
+```
+
+Both scripts expect Steam's default game installation paths, ProMods mods in
+`%USERPROFILE%\Documents\Euro Truck Simulator 2\mod` and the ATS mods listed in
+`mods\ats.json` in `%USERPROFILE%\Documents\American Truck Simulator\mod`.
+Override those paths before running if needed:
 
 ```bat
 set "ETS2_PATH=D:\SteamLibrary\steamapps\common\Euro Truck Simulator 2"
 set "ATS_PATH=D:\SteamLibrary\steamapps\common\American Truck Simulator"
+set "ATS_MODS_DIR=D:\Games\American Truck Simulator\mod"
 set "PROMODS_MODS_DIR=D:\Games\Euro Truck Simulator 2\mod"
 full-pipeline.bat
 ```
 
 It requires .NET, Docker Desktop with WSL2 integration, WSL with Docker available,
-Node.js, and the `sharp` package (`npm install sharp`).
+Python with `numpy scipy scikit-image shapely`, Node.js, and the `sharp` package
+(`npm install sharp`).
 
 ### Manual build
 
@@ -208,10 +212,32 @@ The CLI reads the game archives and outputs GeoJSON vector data, a routing graph
 - `Cities.json`, `Countries.json`, `BusStops.json`, `CargoDefs.json`
 - `CarCargoDefs.json`, including each car cargo's related jobs, and `CarJobDefs.json`
 - `overlay_images/` — icon PNGs extracted from game archives
+- `map_background/` — the game's UI map textures (`map0.dds`–`map3.dds`) and `map_info.json` with their game-space extent
 
-## Step 3: Generate Vector Tiles with Docker (WSL)
+## Step 3: Vectorize the Map Background
 
-Tippecanoe runs inside a Docker container. The main script is a **bash script** (`docker-tippecanoe.sh`) that must be run from **WSL** (or Linux/macOS). A basic Windows `.bat` wrapper exists but is less maintained.
+The web map's land/sea backdrop and country borders come from the game's own UI map texture (`material/ui/map/map*.dds`), so they match the game's road network everywhere — including places where SCS's world differs from real geography (compressed Scotland, Iceland, etc.). The texture is vectorized once into GeoJSON and bundled into the main PMTiles, so borders stay crisp lines at any zoom level.
+
+```bash
+# From the project root, after the CLI export
+python scripts/vectorize_map_background.py ets2
+python scripts/vectorize_map_background.py ats
+```
+
+The script reads the DDS files directly (no texconv needed) and writes to `map_data/<game>/geojson/`:
+
+| File | Content |
+|------|---------|
+| `land.geojson` | Land polygons; `kind` = `game` (playable area) or `outside` (greyed-out land) |
+| `borders.geojson` | Country border lines (the coastline rim painted in the texture is excluded — the coast is already the polygon edge) |
+
+How the texture is placed in game space: `map_data.sii` documents `ui_map_size` as "map texture in real km", so the extent is `ui_map_size × 1000 / game scale` (1:19 for ETS2, 1:20 for ATS), centred on `ui_map_center`. Pixel coordinates are then projected with the same Lambert Conformal Conic transform used for roads.
+
+One subtlety for ETS2: SCS's own texture is drawn in the *in-game map space*, where the UK is already shrunk by the 0.75 rescale (that is what the in-game map does to UK roads), whereas ProMods draws its texture in raw game space. The script detects which convention a texture uses by checking how many UK cities land on texture land under each hypothesis, and applies the UK rescale to texture pixels only for raw-space textures.
+
+## Step 4: Generate Vector Tiles with Docker (WSL)
+
+Tippecanoe runs inside a Docker container. The main script is a **bash script** (`docker-tippecanoe.sh`) that must be run from **WSL** (or Linux/macOS). A basic Windows `.bat` wrapper exists but is less maintained. It requires `land.geojson` from step 3.
 
 ### First Time: Build the Docker Image
 
@@ -234,7 +260,7 @@ The script generates **two separate PMTiles files** per game:
 
 | File | Layers | Zoom |
 |------|--------|------|
-| `map_data/<game>/mbtiles/tiles.mbtiles` → `map_data/pmtiles/<game>.pmtiles` | All main layers | Z3–Z10 |
+| `map_data/<game>/mbtiles/tiles.mbtiles` → `map_data/pmtiles/<game>.pmtiles` | `land`, `borders` + all main layers | Z3–Z10 |
 | `map_data/<game>/mbtiles/tiles-footprints.mbtiles` → `map_data/pmtiles/<game>-footprints.pmtiles` | `footprints`, `hidden_roads`, `hidden_prefabs` | Z6–Z6 |
 
 Keeping footprints separate keeps the main file smaller and improves HTTP Range-request performance.
@@ -265,49 +291,6 @@ wget https://github.com/protomaps/go-pmtiles/releases/latest/download/go-pmtiles
 tar xf go-pmtiles_Linux_x86_64.tar.gz
 sudo mv pmtiles /usr/local/bin/
 ```
-
-## Step 4 (Optional): Generate Raster Background Tiles ⚠️ VERY EXPERIMENTAL
-
-> **WARNING**: This feature is very experimental and does not work correctly. The background texture alignment with the vector layers is inaccurate, and the output may be distorted or misaligned. Use at your own risk.
-
-The viewer can display the in-game map texture as a raster layer behind the vector tiles.
-
-### 4a. Extract and Convert DDS Textures
-
-Run the CLI with `-f geojson` (or `-f all`) first — it exports `map_background/map_info.json` and the `.dds` files.
-
-Then convert DDS → PNG using `texconv`:
-
-```batch
-scripts\convert_map_background.bat ets2
-scripts\convert_map_background.bat ats
-```
-
-This produces `map0.png`–`map3.png` (four quadrants) in `map_data/<game>/map_background/`.
-
-### 4b. Generate the Raster PMTiles
-
-```bash
-# From the project root
-python scripts/generate_background_pmtiles.py ets2
-python scripts/generate_background_pmtiles.py ats
-```
-
-Options:
-
-```
---min-zoom  INT    Minimum zoom level (default: 2)
---max-zoom  INT    Maximum zoom level (default: 7)
---mode      projected|flat
-                   projected: warps the background into WGS84 (matches road projection)
-                   flat: keeps the texture linear (faster, less accurate)
-```
-
-**Requires:**
-- `pip install Pillow`
-- `pmtiles` CLI in `PATH` (see step 3 for install instructions)
-
-**Output:** `map_data/pmtiles/<game>-background.pmtiles`
 
 ## Step 5: Generate Sprite Sheets
 
@@ -447,13 +430,12 @@ ROUTING_PORT=3002 docker compose up -d routing
   -g "E:\SteamLibrary\steamapps\common\Euro Truck Simulator 2" `
   -o ".\map_data\ets2" -f all
 
-# 4. Generate vector tiles (WSL terminal)
+# 4. Vectorize the map background
+python scripts\vectorize_map_background.py ets2
+
+# 5. Generate vector tiles (WSL terminal)
 #    cd /mnt/e/Progetti/ts-map
 #    ./docker-tippecanoe.sh ets2
-
-# 5. (Optional) Generate raster background
-#    scripts\convert_map_background.bat ets2
-#    python scripts\generate_background_pmtiles.py ets2
 
 # 6. Generate sprites
 npm install sharp
@@ -476,10 +458,13 @@ start http://localhost:3000?game=ets2
 # 2. Re-export game data
 .\TsMap.Cli\bin\Release\net472\TsMap.Cli.exe -g "<path>" -o ".\map_data\ets2" -f all
 
-# 3. Regenerate tiles (WSL)
+# 3. Re-vectorize the map background (the texture changes with map DLCs)
+python scripts\vectorize_map_background.py ets2
+
+# 4. Regenerate tiles (WSL)
 #    ./docker-tippecanoe.sh ets2
 
-# 4. Refresh browser (Ctrl+F5)
+# 5. Refresh browser (Ctrl+F5)
 ```
 
 ## Map Viewer Features
@@ -513,13 +498,20 @@ The viewer is a React 18 + MapLibre GL JS application served at http://localhost
 
 ### Coordinate System
 
-The map uses a custom equirectangular projection:
+Game X/Z coordinates are converted to WGS84 longitude/latitude using the
+Lambert Conformal Conic parameters from the game's `climate.sii`. ETS2 builds
+the United Kingdom at a larger scale than the continent and the in-game map
+shrinks it around the Channel Tunnel; the viewer reproduces that with a 0.775
+rescale centred on (−49500, −8250) in offset game units, applied inside the UK
+zone `x < −44500, −77000 < z < −9000` (minus the Calais/Dunkirk corner). Factor,
+centre and zone were fitted against the game's own UI map texture, whose UK is
+drawn already shrunk, so roads and backdrop coincide to ~2 km. Shetland, the
+Faroe Islands and Iceland lie north of the zone and keep the plain projection.
+MapLibre then renders those coordinates with its equirectangular map projection.
 
-- Centered at (0, 0), ±35° latitude range
-- Aspect ratio preserved from the game map's bounding box
-- Minimises distortion near the equator for web rendering
-
-See [TsMap/GeoJsonExporter.cs](TsMap/GeoJsonExporter.cs#L38) to adjust `maxExtent` if needed.
+After changing coordinate projection code, re-export the GeoJSON and regenerate
+the PMTiles so the viewer does not keep using features encoded with the old
+transform.
 
 ### Zoom Levels
 
@@ -629,7 +621,7 @@ The CLI targets `net472`. Install the [.NET Framework 4.7.2 Developer Pack](http
 | C# export (GeoJSON + routing) | 1–3 min per game |
 | Tippecanoe (main tiles) | 2–5 min per game |
 | Tippecanoe (footprints) | 30 s–2 min |
-| Background raster PMTiles | 1–3 min |
+| Map background vectorization | ~30 s |
 
 ### Browser Performance
 
@@ -643,7 +635,6 @@ The CLI targets `net472`. Install the [.NET Framework 4.7.2 Developer Pack](http
 - **Tippecanoe**: https://github.com/felt/tippecanoe
 - **PMTiles spec**: https://github.com/protomaps/PMTiles
 - **go-pmtiles CLI**: https://github.com/protomaps/go-pmtiles/releases
-- **DirectXTex (texconv)**: https://github.com/microsoft/DirectXTex/releases
 - **GeoJSON spec**: https://geojson.org/
 
 ## Support

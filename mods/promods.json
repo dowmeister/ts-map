@@ -1,11 +1,11 @@
 {
   "mods": [
-    "cnx-pm-eu-v284-v104.scs",
-    "promods-ma-defmap-v104.scs",
-    "promods-ma-assets-v104.scs",
-    "promods-ma-models-v104.scs",
-    "promods-me-defmap-v284.scs",
-    "promods-me-assets-v284.scs",
+    "cnx-pm-eu-v284-v105.scs",
+    "promods-ma-defmap-v105.scs",
+    "promods-ma-assets-v105.scs",
+    "promods-ma-models-v105.scs",
+    "promods-me-defmap-v285.scs",
+    "promods-me-assets-v285.scs",
     "promods-eu-def-v285.scs",
     "promods-eu-map-v285.scs",
     "promods-eu-assets-v285.scs",
@@ -13,7 +13,7 @@
     "promods-eu-model2-v285.scs",
     "promods-eu-model3-v285.scs",
     "promods-eu-media-v285.scs",
-    "promods-tgs-defmap-v170.scs",
-    "promods-tgs-assets-v170.scs"
+    "promods-tgs-defmap-v171.scs",
+    "promods-tgs-assets-v171.scs"
   ]
 }
