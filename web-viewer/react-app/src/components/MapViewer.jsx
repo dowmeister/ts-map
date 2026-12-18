@@ -2,6 +2,7 @@ import { useRef, useEffect } from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { createMapStyle } from '../utils/mapStyle'
+import { useLivePlayers } from '../hooks/useLivePlayers'
 import './MapViewer.css'
 
 // WGS84 lon/lat bounding box, precomputed server-side (edge-sampled through the
@@ -47,11 +48,16 @@ function isInsideMapBounds(position, tileMapInfo) {
   return lon >= bounds.west && lon <= bounds.east && lat >= bounds.south && lat <= bounds.north
 }
 
-function MapViewer({ game, tileMapInfo, initialPosition, onMapLoad, onZoomChange, onBoundsChange, onPositionChange, trucks }) {
+function MapViewer({ game, tileMapInfo, initialPosition, onMapLoad, onZoomChange, onBoundsChange, onPositionChange, playersVisible }) {
   const mapContainer = useRef(null)
   const map = useRef(null)
   const callbacksRef = useRef({ onMapLoad, onZoomChange, onBoundsChange, onPositionChange })
   const prevGameRef = useRef(game)
+  const trucks = useLivePlayers(game, tileMapInfo)
+  const trucksRef = useRef(trucks)
+  const playersVisibleRef = useRef(playersVisible)
+  trucksRef.current = trucks
+  playersVisibleRef.current = playersVisible
 
   // Keep callbacks ref up to date
   useEffect(() => {
@@ -106,6 +112,13 @@ function MapViewer({ game, tileMapInfo, initialPosition, onMapLoad, onZoomChange
       updateMapState()
     })
 
+    map.current.on('style.load', () => {
+      map.current.getSource('trucks')?.setData(trucksRef.current)
+      if (map.current.getLayer('trucks')) {
+        map.current.setLayoutProperty('trucks', 'visibility', playersVisibleRef.current ? 'visible' : 'none')
+      }
+    })
+
     map.current.on('move', updateMapState)
     map.current.on('zoom', updateMapState)
     map.current.on('moveend', updateHash)
@@ -146,9 +159,15 @@ function MapViewer({ game, tileMapInfo, initialPosition, onMapLoad, onZoomChange
     }
   }, [game, tileMapInfo])
 
+  useEffect(() => {
+    if (map.current?.getLayer('trucks')) {
+      map.current.setLayoutProperty('trucks', 'visibility', playersVisible ? 'visible' : 'none')
+    }
+  }, [playersVisible, tileMapInfo])
+
   // Update truck data
   useEffect(() => {
-    if (!map.current || !trucks) return
+    if (!map.current) return
 
     const source = map.current.getSource('trucks')
     if (source) {

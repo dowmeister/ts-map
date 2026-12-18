@@ -45,6 +45,7 @@ function App() {
   const [mapInstance, setMapInstance] = useState(null)
   const [zoom, setZoom] = useState(4)
   const [bounds, setBounds] = useState(null)
+  const [playersVisible, setPlayersVisible] = useState(true)
   const [debugEnabled, setDebugEnabled] = useState(false)
   const [debugIssuesEnabled, setDebugIssuesEnabled] = useState(false)
   const [debugSoftIssuesEnabled, setDebugSoftIssuesEnabled] = useState(false)
@@ -97,6 +98,14 @@ function App() {
         tileMapInfo={tileMapInfo}
       />
       <LayerToggle mapInstance={mapInstance} />
+      <button
+        type="button"
+        className="players-toggle"
+        aria-pressed={playersVisible}
+        onClick={() => setPlayersVisible(visible => !visible)}
+      >
+        {playersVisible ? 'Hide players' : 'Show players'}
+      </button>
       <DebugToggle
         graphEnabled={debugEnabled}
         issuesEnabled={debugIssuesEnabled}
@@ -122,6 +131,7 @@ function App() {
       />
       <MapViewer
         game={currentGame}
+        playersVisible={playersVisible}
         tileMapInfo={tileMapInfo}
         initialPosition={initialPosition}
         onMapLoad={setMapInstance}

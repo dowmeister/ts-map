@@ -10,7 +10,8 @@
     "pmtiles": "^4.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-select": "^5.10.2"
+    "react-select": "^5.10.2",
+    "socket.io-client": "^4.5.4"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.2.1",

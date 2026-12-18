@@ -1089,12 +1089,11 @@ export function createMapStyle(game, tileMapInfo = null) {
         type: "circle",
         source: "trucks",
         paint: {
-          "circle-radius": 5,
+          "circle-radius": 3,
           "circle-color": "#00ff00",
-          "circle-stroke-width": 2,
+          "circle-stroke-width": 1,
           "circle-stroke-color": "#ffffff",
         },
-        minzoom: 7,
       },
     ],
   };

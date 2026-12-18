@@ -7,7 +7,7 @@ A React-based vector tile viewer for Euro Truck Simulator 2 and American Truck S
 - 🗺️ MapLibre GL-based vector tile rendering
 - 🎮 Support for ETS2, ATS, and ProMods
 - 🏙️ City search and navigation
-- 🚛 Live TruckersMP player tracking (zoom > 7)
+- 🚛 Live player positions for the selected map
 - 📍 Real-time coordinate display
 - ⚛️ Modern React 18 with hooks
 - ⚡ Fast development with Vite
@@ -17,6 +17,11 @@ A React-based vector tile viewer for Euro Truck Simulator 2 and American Truck S
 - Node.js 16+ and npm
 - Running tile server on `http://localhost:8080`
 - Exported map data in `../map_data/`
+
+The viewer connects to the Trucky live Socket.IO service at
+`wss://live.truckyapp.com` and displays players as circles. Set
+`VITE_LIVE_SOCKET_URL` to use a different service origin.
+Use **Hide players** / **Show players** to toggle their visibility.
 
 ## Installation
 

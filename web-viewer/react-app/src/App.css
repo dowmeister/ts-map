@@ -3,3 +3,23 @@
   height: 100vh;
   overflow: hidden;
 }
+
+.players-toggle {
+  position: absolute;
+  top: 100px;
+  left: 10px;
+  z-index: 1000;
+  background: rgba(18, 18, 18, 0.92);
+  border: 1px solid #555;
+  border-radius: 4px;
+  color: #ddd;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 12px;
+  padding: 6px 10px;
+}
+
+.players-toggle:hover {
+  border-color: #00e676;
+  color: #fff;
+}
